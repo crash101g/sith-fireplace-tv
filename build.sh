@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Rebuilds Sith Fireplace TV end to end: download -> encode -> assets -> APK -> (optional) install.
+# Rebuilds Sith Fireplace TV end to end:
+#   download -> one seamless 60 s loop -> SithFireplace.mp4 (for PCs) + APK (for Google TV) -> (optional) install
 # Usage: ./build.sh [TV_IP[:PORT]]
+#        NO_APK=1 ./build.sh                     # only make SithFireplace.mp4 for Linux/macOS/Windows
 #        SCREENSAVER=1 ./build.sh TV_IP[:PORT]   # also make it the TV's screensaver
 #        UPSCALE=1 ./build.sh [TV_IP[:PORT]]     # optional AI-upscaled picture (Real-ESRGAN)
 #        PREP_UPSCALE=1 ./build.sh   # only make work/upscale_input.mkv (for Colab)
@@ -19,6 +21,7 @@ LOOP_LEN=60       # one video cycle
 XFADE=2           # audio crossfade length at the loop point
 CRF=26            # HEVC quality (lower = better/larger; 23 gave a 21.5 MB APK)
 RAW=app/src/main/res/raw/sith_fire.mp4
+LOCAL=SithFireplace.mp4         # the same loop, for PCs (play-local.sh / play-local.cmd)
 UPSCALE="${UPSCALE:-0}"         # 1 = use the AI-upscaled picture (optional)
 UP_IN=work/upscale_input.mkv    # small lossless loop to upscale on Kaggle/Colab
 UP_OUT=work/sith_upscaled.mp4   # AI-upscaled loop that comes back
@@ -31,8 +34,10 @@ mkdir -p work app/src/main/res/raw app/src/main/res/drawable-xhdpi app/src/main/
 # 1. Tools
 if ! command -v yt-dlp >/dev/null; then pipx install yt-dlp; export PATH="$HOME/.local/bin:$PATH"; fi
 command -v ffmpeg >/dev/null || { echo "ffmpeg is required (sudo apt install ffmpeg)"; exit 1; }
-[ -d "$SDK" ] || { echo "Android SDK not found at $SDK"; exit 1; }
-echo "sdk.dir=$SDK" > local.properties
+if [ "${NO_APK:-0}" != 1 ]; then
+  [ -d "$SDK" ] || { echo "Android SDK not found at $SDK (or run NO_APK=1 ./build.sh for the PC video only)"; exit 1; }
+  echo "sdk.dir=$SDK" > local.properties
+fi
 
 # 2. Download only the start (the source is 8 hours long)
 if [ ! -f work/source.mp4 ]; then
@@ -102,6 +107,11 @@ ffmpeg -y -v error -stats -i "$VIN" \
 ffmpeg -y -v error -ss 20 -i "$RAW" -frames:v 1 work/frame.png
 ffmpeg -y -v error -i work/frame.png -vf "scale=320:180" app/src/main/res/drawable-xhdpi/banner.png
 ffmpeg -y -v error -i work/frame.png -vf "crop=ih:ih,scale=192:192" app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+# PC copy of the loop, plus the icon the desktop launchers use
+cp "$RAW" "$LOCAL"
+echo "Loop: $(pwd)/$LOCAL ($(du -h "$LOCAL" | cut -f1)). Play it with ./play-local.sh (Windows: play-local.cmd)"
+[ "${NO_APK:-0}" = 1 ] && exit 0
 
 # 5. Build
 ./gradlew assembleRelease --console=plain

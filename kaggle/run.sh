@@ -39,7 +39,7 @@ J
 while :; do
   s=$("$K" kernels status "$KN" 2>&1 | grep -oiE 'complete|error|cancel[a-z]*|running|queued' | head -1 || true)
   echo "$(date +%H:%M) status: ${s:-unknown}"
-  case "${s,,}" in complete) break ;; error|cancel*) "$K" kernels output "$KN" -p "$W/output" || true; exit 1 ;; esac
+  case "$(echo "$s" | tr "[:upper:]" "[:lower:]")" in complete) break ;; error|cancel*) "$K" kernels output "$KN" -p "$W/output" || true; exit 1 ;; esac
   sleep 60
 done
 "$K" kernels output "$KN" -p "$W/output"

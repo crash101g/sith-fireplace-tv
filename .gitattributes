@@ -1,0 +1,6 @@
+# Keep shell scripts LF (Git Bash/WSL/macOS) and Windows launchers CRLF on every OS.
+*.sh text eol=lf
+gradlew text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
