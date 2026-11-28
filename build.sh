@@ -2,9 +2,11 @@
 # Rebuilds Sith Fireplace TV end to end: download -> encode -> assets -> APK -> (optional) install.
 # Usage: ./build.sh [TV_IP[:PORT]]
 #        SCREENSAVER=1 ./build.sh TV_IP[:PORT]   # also make it the TV's screensaver
-#        PREP_UPSCALE=1 ./build.sh   # make work/upscale_input.mkv for colab/upscale.ipynb
-# If work/sith_upscaled.mp4 (the AI-upscaled loop from Colab) exists, it is used
-# as the picture instead of the plain crop+scale.
+#        UPSCALE=1 ./build.sh [TV_IP[:PORT]]     # optional AI-upscaled picture (Real-ESRGAN)
+#        PREP_UPSCALE=1 ./build.sh   # only make work/upscale_input.mkv (for Colab)
+# AI upscaling is off by default. With UPSCALE=1 the build uses work/sith_upscaled.mp4;
+# if that is missing it runs kaggle/run.sh (free Kaggle GPU) when the Kaggle CLI is
+# logged in, otherwise it explains the Colab route.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -17,8 +19,9 @@ LOOP_LEN=60       # one video cycle
 XFADE=2           # audio crossfade length at the loop point
 CRF=26            # HEVC quality (lower = better/larger; 23 gave a 21.5 MB APK)
 RAW=app/src/main/res/raw/sith_fire.mp4
-UP_IN=work/upscale_input.mkv    # small lossless loop to upload to Colab
-UP_OUT=work/sith_upscaled.mp4   # AI-upscaled loop downloaded back from Colab
+UPSCALE="${UPSCALE:-0}"         # 1 = use the AI-upscaled picture (optional)
+UP_IN=work/upscale_input.mkv    # small lossless loop to upscale on Kaggle/Colab
+UP_OUT=work/sith_upscaled.mp4   # AI-upscaled loop that comes back
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
 TV_IP="${1:-}"   # IP or IP:PORT (defaults to port 5555)
 [ -n "$TV_IP" ] && [[ "$TV_IP" != *:* ]] && TV_IP="$TV_IP:5555"
@@ -47,19 +50,32 @@ CROP="crop=1422:800:249:140"
 S=$LOOP_START; L=$LOOP_LEN; X=$XFADE
 TRIM="trim=start_frame=$((S*30)):end_frame=$(((S+L)*30)),setpts=PTS-STARTPTS"
 
-# 3a. Optional: prepare the input for AI upscaling (colab/upscale.ipynb).
+# 3a. Optional AI upscaling (off unless UPSCALE=1 or PREP_UPSCALE=1).
 #     The crop is halved to 712x400 first: Real-ESRGAN x4plus is 4x faster on it
 #     and looks almost the same once its 4x output is brought down to 1080p.
-if [ "${PREP_UPSCALE:-0}" = 1 ]; then
+prep_upscale_input() {
+  [ -f "$UP_IN" ] && return
   ffmpeg -y -v error -stats -i work/source.mp4 -an \
     -vf "$TRIM,$CROP,scale=712:400:flags=area,setsar=1,format=yuv444p" \
     -c:v libx264 -preset veryslow -qp 0 "$UP_IN"
-  echo "Upload $(pwd)/$UP_IN to Google Drive: My Drive/sith_upscale/"
-  echo "Then run colab/upscale.ipynb and download sith_upscaled.mp4 to $(pwd)/$UP_OUT"
-  exit 0
+}
+COLAB_HELP="Colab route: upload $(pwd)/$UP_IN to Google Drive (My Drive/sith_upscale/), run
+colab/upscale.ipynb, save sith_upscaled.mp4 as $(pwd)/$UP_OUT, then rerun with UPSCALE=1."
+if [ "${PREP_UPSCALE:-0}" = 1 ]; then
+  prep_upscale_input; echo "$COLAB_HELP"; exit 0
+fi
+if [ "$UPSCALE" = 1 ] && [ ! -f "$UP_OUT" ]; then
+  prep_upscale_input
+  if command -v kaggle >/dev/null && kaggle config view 2>/dev/null | grep -q '^- username: .'; then
+    ./kaggle/run.sh
+  else
+    echo "UPSCALE=1 needs $UP_OUT. Log in to Kaggle (kaggle auth login) to make it"
+    echo "automatically, or use the $COLAB_HELP"
+    exit 1
+  fi
 fi
 
-if [ -f "$UP_OUT" ]; then
+if [ "$UPSCALE" = 1 ]; then
   [ "$(ffprobe -v error -select_streams v -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$UP_OUT")" = $((L*30)) ] \
     || { echo "ERROR: $UP_OUT should have $((L*30)) frames"; exit 1; }
   echo "Using AI-upscaled picture from $UP_OUT"
