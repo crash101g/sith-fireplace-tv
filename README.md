@@ -4,7 +4,8 @@
 
 Sith Fireplace TV is a tiny, fully offline Android TV / Google TV app that plays a
 seamless, full-screen fireplace loop forever. It needs no network, no ads and no account,
-and it keeps the screen on until you press **Back** or **Home**.
+and it keeps the screen on until you press **Back** or **Home**. The same loop also plays
+full screen on **Linux, macOS and Windows** PCs.
 
 The twist: the whole project, from downloading and encoding the video to the Java app,
 Gradle build, signing and installing on a real TV, was built in one conversation with
@@ -27,6 +28,7 @@ Gradle build, signing and installing on a real TV, was built in one conversation
 | 🌙 **Screensaver too** | Optional silent screensaver (Android `DreamService`), set over adb |
 | 🔁 **Remembers its place** | Pauses in `onPause`, resumes where it left off in `onResume` |
 | 🧰 **No dependencies** | Plain Java, `MediaPlayer` + `SurfaceView`, no third-party libraries |
+| 🖥️ **Plays on PCs too** | `play-local.sh` (Linux, macOS) and `play-local.cmd` (Windows) play the same loop full screen |
 | 🧠 **Optional AI upscaling** | `UPSCALE=1` sharpens the picture with Real-ESRGAN on a free cloud GPU (APK 17.6 MB) |
 | 🛠️ **One-command rebuild** | `./build.sh [TV_IP[:PORT]]` runs the whole pipeline and can install on your TV |
 
@@ -61,7 +63,9 @@ Only the first ~2 minutes are fetched (`yt-dlp --download-sections`), and only o
 
 Requirements: Linux/macOS, JDK 17+, Android SDK (`$ANDROID_HOME` or `~/Android/Sdk`),
 `ffmpeg` with `libx265`, and `yt-dlp` (installed via `pipx` if missing).
-The optional AI upscale also needs a Google account (for Colab and Drive).
+Only want the PC video? You don't need the JDK or the Android SDK. See
+[Play it on Linux, macOS or Windows](#%EF%B8%8F-play-it-on-linux-macos-or-windows).
+The optional AI upscale also needs a free Kaggle or Google account.
 
 ```bash
 git clone https://github.com/crash101g/sith-fireplace-tv.git
@@ -73,6 +77,41 @@ cd sith-fireplace-tv
 
 On the TV, enable **Developer options → USB/Wireless debugging** and accept the
 "Allow debugging" prompt the first time.
+
+## 🖥️ Play it on Linux, macOS or Windows
+
+`NO_APK=1 ./build.sh` makes just **`SithFireplace.mp4`**, the same seamless 60-second loop
+that's in the APK, with no Android tools needed. (A full `./build.sh` makes it too.)
+Add `UPSCALE=1` for the [AI-upscaled](#-optional-ai-upscaling-real-esrgan-on-a-free-gpu) picture.
+The player scripts play it full screen forever, keep the screen from sleeping, and
+quit with **Esc** or **q**.
+
+| | Get the tools | Make the video | Play it |
+|---|---|---|---|
+| 🐧 **Linux** (Pop!_OS, Ubuntu…) | `sudo apt install ffmpeg mpv pipx` | `NO_APK=1 ./build.sh` | `./play-local.sh` |
+| 🍎 **macOS** | `brew install ffmpeg yt-dlp` (+ `brew install --cask iina` or VLC, optional) | `NO_APK=1 ./build.sh` | `./play-local.sh` |
+| 🪟 **Windows** | [Git for Windows](https://git-scm.com/download/win), then `winget install Gyan.FFmpeg yt-dlp.yt-dlp VideoLAN.VLC` | in **Git Bash**: `NO_APK=1 ./build.sh` | double-click **`play-local.cmd`** |
+
+Options (Windows uses `play-local.ps1 -Mute`, `-Install` and `-Uninstall`):
+
+```bash
+./play-local.sh --mute         # no crackle
+./play-local.sh --install      # add "Sith Fireplace" to the app launcher
+                               # (macOS: ~/Applications; Windows: the Start menu)
+./play-local.sh --uninstall    # remove it again
+```
+
+Players are tried in this order: **mpv**, **VLC**, **IINA** (macOS), **ffplay**. With none
+installed:
+- **macOS** falls back to the built-in **QuickTime Player** (looping, full screen).
+- **Windows** opens the video in your default player, which won't loop on its own,
+  so install VLC or mpv.
+
+Two notes for PCs:
+- The loop is HEVC (H.265). mpv, VLC, IINA, ffplay and QuickTime all play it. Windows'
+  own Media Player needs Microsoft's HEVC Video Extensions, so use VLC or mpv there.
+- `SithFireplace.mp4` contains the third-party footage, like the APK. It's for your own
+  screens: don't share or upload it.
 
 ### 🌙 Use it as your screensaver
 
@@ -193,6 +232,8 @@ flowchart LR
     B -.->|UPSCALE=1: half-size crop| U[Kaggle / Colab T4<br/>Real-ESRGAN x4plus]
     U -.->|work/sith_upscaled.mp4| C
     B -->|frame grab| D[banner 320×180 + icon]
+    C -->|copy| P[SithFireplace.mp4]
+    P -->|play-local.sh / .cmd| L[🖥️ Linux · macOS · Windows]
     C --> E[Gradle 9.8.2 / AGP 9.5.0<br/>assembleRelease]
     D --> E
     E --> F[SithFireplace.apk]
@@ -281,14 +322,15 @@ Steps:
 26. `how long will it take?` / `is it done yet?`
 27. `give me the s comparison video of before and after the AI upscaling` (kept local, since it contains the footage)
 28. `update github but make the ai upscaling enhancement optional`
+29. `just like (https://github.com/crash101g/fireplace-tv), can you make the video playable as a stand-alone for linux, but also make it work for macOS and windows`
 
 ## ⚖️ Copyright & trademarks
 
 - **Fan project, not affiliated with or endorsed by Lucasfilm Ltd., The Walt Disney
   Company, Google, or the YouTube uploader.** *Star Wars*, *Darth Vader* and *Sith* are
   trademarks of Lucasfilm Ltd. They're used here only to describe the content.
-- **No copyrighted media is in this repository.** No video, audio, frames, banner,
-  icon or APK is committed or released. `.gitignore` excludes all of them.
+- **No copyrighted media is in this repository.** No video (including
+  `SithFireplace.mp4`), audio, frames, banner, icon or APK is committed or released. `.gitignore` excludes all of them.
   They exist only on the machine of whoever runs `build.sh`.
 - The footage belongs to its respective rights holders. Before running the build,
   make sure you have the right to download and use it, and follow
