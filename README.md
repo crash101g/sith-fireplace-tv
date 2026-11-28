@@ -323,6 +323,10 @@ Steps:
 27. `give me the s comparison video of before and after the AI upscaling` (kept local, since it contains the footage)
 28. `update github but make the ai upscaling enhancement optional`
 29. `just like (https://github.com/crash101g/fireplace-tv), can you make the video playable as a stand-alone for linux, but also make it work for macOS and windows`
+30. `merge the PR`
+31. `play it on my linux desktop`
+32. `install it to my app launcher`
+33. `update github`
 
 ## ⚖️ Copyright & trademarks
 
