@@ -2,7 +2,7 @@
 
 **Turn your living-room TV into a crackling Sith yule log, built by AI from a single prompt.**
 
-Sith Fireplace TV is a tiny, fully offline Android TV / Google TV app that plays a
+Sith Fireplace TV is a tiny, fully offline Android TV / Google TV / **Fire TV** app that plays a
 seamless, full-screen fireplace loop forever. It needs no network, no ads and no account,
 and it keeps the screen on until you press **Back** or **Home**. The same loop also plays
 full screen on **Linux, macOS and Windows** PCs.
@@ -28,6 +28,7 @@ Gradle build, signing and installing on a real TV, was built in one conversation
 | 🌙 **Screensaver too** | Optional silent screensaver (Android `DreamService`), set over adb |
 | 🔁 **Remembers its place** | Pauses in `onPause`, resumes where it left off in `onResume` |
 | 🧰 **No dependencies** | Plain Java, `MediaPlayer` + `SurfaceView`, no third-party libraries |
+| 🔥 **Fire TV Stick too** | The same APK runs on Amazon Fire TV (Fire OS 5 and later) |
 | 🖥️ **Plays on PCs too** | `play-local.sh` (Linux, macOS) and `play-local.cmd` (Windows) play the same loop full screen |
 | 🧠 **Optional AI upscaling** | `UPSCALE=1` sharpens the picture with Real-ESRGAN on a free cloud GPU (APK 17.6 MB) |
 | 🛠️ **One-command rebuild** | `./build.sh [TV_IP[:PORT]]` runs the whole pipeline and can install on your TV |
@@ -112,6 +113,37 @@ Two notes for PCs:
   own Media Player needs Microsoft's HEVC Video Extensions, so use VLC or mpv there.
 - `SithFireplace.mp4` contains the third-party footage, like the APK. It's for your own
   screens: don't share or upload it.
+
+### 🔥 Install on a Fire TV Stick
+
+Fire OS is Android underneath, so the **same `SithFireplace.apk`** runs on Fire TV Sticks,
+Fire TV Cubes and Fire TV smart TVs that run **Fire OS 5 or later** (Android 5.1+). It
+shows up under **Your Apps & Channels → See all**; move it to the front row from there.
+
+1. **Turn on Developer options:** **Settings → My Fire TV → About**, then press **OK** on
+   the device name 7 times. (On older menus: **Settings → Device**.)
+2. **Allow installs:** in **Settings → My Fire TV → Developer options**, turn on
+   **ADB debugging** and **Apps from Unknown Sources** (or **Install unknown apps**).
+3. **Find its IP address:** **Settings → My Fire TV → About → Network**.
+4. **Build and install** from your computer. Fire TV uses the classic adb port 5555:
+   ```bash
+   ./build.sh <FIRE-TV-IP>              # or: UPSCALE=1 ./build.sh <FIRE-TV-IP>
+   ```
+   The first time, accept the **Allow USB debugging?** prompt on the TV (tick *Always allow*).
+
+**No adb? Use the Downloader app instead.** Serve the APK on your home network only:
+`python3 -m http.server 8000` in the project folder. Then, in Amazon's free **Downloader**
+app on the Fire TV, open `http://<YOUR-PC-IP>:8000/SithFireplace.apk` and press Install.
+Stop the server (Ctrl+C) when done. Don't put the APK on the public internet, because it
+contains the third-party footage.
+
+Fire TV notes:
+- **Vega OS devices can't run it.** Some newer Fire TV models (such as the 2025 Fire TV
+  Stick 4K Select) run Amazon's Vega OS, which doesn't install Android APKs at all.
+- **The loop is HEVC (H.265).** Every Fire TV Stick from the 2nd generation (2016) onward
+  decodes it in hardware. The original 2014 stick has no HEVC decoder.
+- **Screensaver: untested.** Fire OS only offers Amazon's own screensaver, so the adb
+  screensaver setting below may have no effect on Fire TV.
 
 ### 🌙 Use it as your screensaver
 
@@ -237,18 +269,18 @@ flowchart LR
     C --> E[Gradle 9.8.2 / AGP 9.5.0<br/>assembleRelease]
     D --> E
     E --> F[SithFireplace.apk]
-    F -->|adb install -r| G[📺 Google TV]
+    F -->|adb install -r| G[📺 Google TV · 🔥 Fire TV]
 ```
 
 ### Tech specs
 
 - Shows on the TV as **Sith Fireplace** (app row and screensaver name)
-- Package `com.crash101g.sithfire`, minSdk 24, targetSdk 35, compileSdk 36
+- Package `com.crash101g.sithfire`, minSdk 22 (Fire OS 5 / Android 5.1), targetSdk 35, compileSdk 36
 - Gradle 9.8.2 + Android Gradle Plugin 9.5.0, debug-signed release build
 - `androidResources { noCompress 'mp4' }`, so the video is stored uncompressed and played straight from the APK
 - `LEANBACK_LAUNCHER` + `LAUNCHER`; `leanback`, `touchscreen` and `screen.landscape` features all `required=false`
 - `FLAG_KEEP_SCREEN_ON`, immersive mode, `MediaPlayer.setLooping(true)` on a `SurfaceView`
-- Tested on an onn 4K Pro (Google TV), which uses the hardware HEVC decoder
+- Tested on an onn 4K Pro (Google TV), which uses the hardware HEVC decoder. Not yet tested on a real Fire TV
 
 ## 🤖 Built with Claude Code: the prompts
 
@@ -327,6 +359,8 @@ Steps:
 31. `play it on my linux desktop`
 32. `install it to my app launcher`
 33. `update github`
+34. `play it on my linux desktop`
+35. `make it also work on fire tv stick`
 
 ## ⚖️ Copyright & trademarks
 

@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId 'com.crash101g.sithfire'
-        minSdk 24
+        minSdk 22   // Fire OS 5 (Fire TV Stick 2nd gen / Basic Edition) is Android 5.1
         targetSdk 35
         versionCode 1
         versionName '1.0'
